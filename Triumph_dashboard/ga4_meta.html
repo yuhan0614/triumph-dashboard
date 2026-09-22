@@ -736,8 +736,11 @@ function clearPresetActive() {
   document.querySelectorAll('.controls .preset-btns:first-child .preset-btn').forEach(b => b.classList.remove('active'));
 }
 function applyPreset(days, el) {
-  const e = new Date(today), s = new Date(today);
-  s.setDate(today.getDate() - days + 1);
+  // 近7/30/90天結算到昨天（今天資料不完整）；「今天」按鈕 days=1 仍是今天
+  const e = new Date(today);
+  if (days > 1) e.setDate(today.getDate() - 1);
+  const s = new Date(e);
+  s.setDate(e.getDate() - days + 1);
   curStart = toStr(s); curEnd = toStr(e);
   setDateInputs(curStart, curEnd);
   clearPresetActive(); if (el) el.classList.add('active');
