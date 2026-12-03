@@ -196,6 +196,11 @@
     <button class="preset-btn" id="grpW" onclick="setGrp('W',this)">週</button>
     <button class="preset-btn" id="grpM" onclick="setGrp('M',this)">月</button>
   </div>
+  <span class="ctrl-label">對比</span>
+  <div class="preset-btns grp-btns">
+    <button class="preset-btn active" id="cmpYoy" onclick="setCmp('yoy',this)">去年同期</button>
+    <button class="preset-btn" id="cmpPrev" onclick="setCmp('prev',this)">前期</button>
+  </div>
   <button class="fetch-btn" id="fetchBtn" onclick="_invalidateTabCache();refresh(true)">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4"/></svg>
     更新資料
@@ -795,8 +800,27 @@ function groupLabel(k, rangeEnd) {
   }
   return k.slice(4,6)+'/'+k.slice(6,8);
 }
+let cmpMode = 'yoy';
+const CMP_LABEL = { yoy: 'vs 去年同期', prev: 'vs 前期' };
+function setCmp(m, el) {
+  cmpMode = m;
+  document.querySelectorAll('#cmpYoy,#cmpPrev').forEach(b => b.classList.remove('active'));
+  if (el) el.classList.add('active');
+  _invalidateTabCache(); refresh(true);
+}
+function metaIncompleteNote(s) {
+  if (s >= '20250801') return '';
+  return `<div style="margin:8px 0 0;padding:8px 12px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;font-size:12px;color:#92400e">
+    ⚠️ Meta 數字不完整：2025/08 以前本帳戶之外還有其他帳戶的花費，此處未納入，Meta 相關數字會偏低。
+  </div>`;
+}
 function getPrevRange(s, e) {
   const sd = toDate(s), ed = toDate(e);
+  if (cmpMode === 'yoy') {
+    const a = new Date(sd), b = new Date(ed);
+    a.setFullYear(a.getFullYear() - 1); b.setFullYear(b.getFullYear() - 1);
+    return [toStr(a), toStr(b)];
+  }
   const days = Math.round((ed - sd) / 86400000) + 1;
   const pe = new Date(sd); pe.setDate(pe.getDate() - 1);
   const ps = new Date(pe); ps.setDate(pe.getDate() - days + 1);
@@ -1398,6 +1422,12 @@ async function renderOverall(s, e) {
   const ga4TotVpt = ga4Tot.purchases>0 ? ga4Tot.revenue/ga4Tot.purchases : 0;
   const kpiEmpty  = `<div class="sc-sm kpi-empty"></div>`;
   // 7 cols: 購買 | 營收 | ROAS | CPA | CPLC | GA4 CVR | GA4 VPT
+  {
+    const host = document.getElementById('overallAdCards').closest('.table-card, .chart-card, div');
+    let note = document.getElementById('_metaNote1');
+    if (!note) { note = document.createElement('div'); note.id = '_metaNote1'; host.parentNode.insertBefore(note, host.nextSibling); }
+    note.innerHTML = metaIncompleteNote(s);
+  }
   document.getElementById('overallAdCards').innerHTML = [
     scSm('', '購買',  fmtN(totBuy),              fmtChg(totBuy,pBuy)),
     scSm('', '營收',  fmtM(totRev),              fmtChg(totRev,pRev)),
@@ -2100,7 +2130,7 @@ async function renderOverallV2(s, e) {
             <th colspan="6" style="padding:8px 12px;text-align:center;font-size:11px;font-weight:700;color:#059669;background:#f0fdf4;border-left:2px solid #bbf7d0">GA4 口徑</th>
           </tr>
           <tr style="border-bottom:2px solid #e5e7eb">
-            <th style="padding:8px 12px;font-size:10px;color:#6b7280;font-weight:600;text-align:right">同期比</th>
+            <th style="padding:8px 12px;font-size:10px;color:#6b7280;font-weight:600;text-align:right">${CMP_LABEL[cmpMode]}</th>
             ${sep}
             ${['購買','營收','ROAS','CPA','CPLC','CVR'].map(t=>`<th style="padding:8px 12px;text-align:right;font-size:10px;color:#2563eb;font-weight:600;background:#eff6ff">${t}</th>`).join('')}
             ${sep}
@@ -2114,6 +2144,7 @@ async function renderOverallV2(s, e) {
         </tbody>
       </table>
     </div>
+    ${metaIncompleteNote(curStart)}
 
     <!-- ② 花費×ROAS & 購買趨勢 -->
     <div style="display:flex;gap:16px;margin-bottom:20px;flex-wrap:wrap">
