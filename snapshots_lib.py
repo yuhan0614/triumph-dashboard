@@ -10,7 +10,7 @@ import os, json
 from datetime import date, datetime, timedelta
 
 SNAP_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "snapshots")
-START = date(2025, 1, 1)
+START = date(2024, 1, 1)
 
 
 def month_bounds(y, m):
