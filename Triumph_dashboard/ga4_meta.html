@@ -31,7 +31,7 @@
   .date-inputs input { padding: 5px 10px; border: 1.5px solid #e4e6ea; border-radius: 8px; font-size: 12px; outline: none; }
   .date-inputs input:focus { border-color: #1677ff; }
   .ctrl-label { font-size: 12px; color: #888; font-weight: 600; }
-  .grp-btns { display: flex; gap: 4px; }
+  .grp-btns, .cmp-btns { display: flex; gap: 4px; }
   .fetch-btn { padding: 7px 18px; background: #1677ff; color: white; border: none; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px; }
   .fetch-btn:hover { background: #0958d9; }
   .fetch-btn:disabled { background: #aaa; cursor: not-allowed; }
@@ -200,7 +200,7 @@
     <button class="preset-btn" id="grpM" onclick="setGrp('M',this)">月</button>
   </div>
   <span class="ctrl-label">對比</span>
-  <div class="preset-btns grp-btns">
+  <div class="preset-btns cmp-btns">
     <button class="preset-btn active" id="cmpYoy" onclick="setCmp('yoy',this)">去年同期</button>
     <button class="preset-btn" id="cmpPrev" onclick="setCmp('prev',this)">前期</button>
   </div>
@@ -795,7 +795,7 @@ function applyPendingRange() {
 }
 function setGrp(g, el) {
   grp = g;
-  document.querySelectorAll('.grp-btns .preset-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.grp-btns:not(.cmp-btns) .preset-btn').forEach(b => b.classList.remove('active'));
   if (el) el.classList.add('active');
   _invalidateTabCache(); refresh();
 }
