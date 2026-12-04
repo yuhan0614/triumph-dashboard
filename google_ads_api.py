@@ -112,6 +112,11 @@ def _collect(base_gaql, conv_gaql, since, until, extra_dim=None):
 
 
 def get_campaign_daily(since, until):
+    from snapshots_lib import collect
+    return collect("gads_campaign", since, until, _get_campaign_daily_api, "date")
+
+
+def _get_campaign_daily_api(since, until):
     agg, fields = _collect(BASE_GAQL, CONV_GAQL, since, until)
     return _finish(agg, fields)
 

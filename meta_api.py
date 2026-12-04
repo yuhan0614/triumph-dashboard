@@ -105,22 +105,14 @@ def get_insights(account_id, since, until, level="account", time_increment="all_
     # 「廣告活動 × 逐日」：按日曆月拆，已存檔的月份直接讀快照，其餘才打 API。
     # 這同時解掉兩件事：Meta 長區間會拒絕（Please reduce the amount of data），
     # 以及 Meta 只保留 37 個月、舊資料會滾掉。
-    if time_increment == "1" and level == "campaign" and not breakdowns:
-        from concurrent.futures import ThreadPoolExecutor
-        from meta_snapshot import months_between, load_month
-        months = months_between(since, until)
-        if len(months) > 1 or load_month(months[0][0]) is not None:
-            def one(mb):
-                ym, first, last = mb
-                snap = load_month(ym)
-                if snap is not None:
-                    lo, hi = first.isoformat(), last.isoformat()
-                    return [r for r in snap if lo <= r.get("date_start", "") <= hi]
-                return _get_insights_one(account_id, first.isoformat(), last.isoformat(),
-                                         level, time_increment, token, breakdowns)
-            with ThreadPoolExecutor(max_workers=min(6, len(months))) as ex:
-                parts = list(ex.map(one, months))
-            return [r for part in parts for r in part]
+    if level == "campaign" and not breakdowns and time_increment in ("1", "all_days"):
+        from snapshots_lib import collect
+        rows = collect("meta_campaign_daily", since, until,
+                       lambda a, b: _get_insights_one(account_id, a, b, level, "1", token, None),
+                       "date_start")
+        if time_increment == "1":
+            return rows
+        return _sum_by_campaign(rows, since, until)
 
     if time_increment == "1":
         from datetime import datetime
@@ -161,3 +153,28 @@ def _get_insights_one(account_id, since, until, level, time_increment, token, br
         params = {}
 
     return results
+
+
+def _sum_by_campaign(rows, since, until):
+    """把逐日列加總成 all_days 的形狀，省掉為了前期比較再打一次 API。"""
+    agg = {}
+    for r in rows:
+        k = (r.get("campaign_id", ""), r.get("campaign_name", ""))
+        a = agg.get(k)
+        if a is None:
+            a = agg[k] = {**r, "date_start": since, "date_stop": until}
+            for f in ("spend", "impressions", "clicks", "link_clicks", "engagement",
+                      "add_to_cart", "purchase", "purchase_value", "reach"):
+                a[f] = 0
+        for f in ("spend", "impressions", "clicks", "link_clicks", "engagement",
+                  "add_to_cart", "purchase", "purchase_value", "reach"):
+            a[f] += r.get(f, 0) or 0
+    for a in agg.values():
+        sp, lc, bu = a["spend"], a["link_clicks"], a["purchase"]
+        a["cpc"]  = sp / a["clicks"] if a["clicks"] else 0
+        a["cplc"] = sp / lc if lc else 0
+        a["ctr"]  = a["clicks"] / a["impressions"] * 100 if a["impressions"] else 0
+        a["cpa"]  = sp / bu if bu else 0
+        a["roas"] = a["purchase_value"] / sp if sp else 0
+        a["frequency"] = 0
+    return list(agg.values())

@@ -265,6 +265,11 @@ SOURCE_MAP = {
 }
 
 def _fetch_ga4_sources(since, until):
+    from snapshots_lib import collect
+    return collect("ga4_sources", since, until, _fetch_ga4_sources_api, "date")
+
+
+def _fetch_ga4_sources_api(since, until):
     req = RunReportRequest(
         property=f"properties/{GA4_PROPERTY}",
         date_ranges=[DateRange(start_date=since, end_date=until)],
