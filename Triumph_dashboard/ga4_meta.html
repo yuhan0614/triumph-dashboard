@@ -96,6 +96,9 @@
   .table-header .sub { font-size: 12px; color: #aaa; }
   .table-wrap { overflow-x: auto; max-height: 460px; overflow-y: auto; }
   .table-wrap.full { max-height: none; overflow-y: visible; }
+  .fetch-btn.pending { animation: pulseBtn 1.3s ease-in-out infinite; box-shadow: 0 0 0 3px rgba(22,119,255,.25); }
+  @keyframes pulseBtn { 0%,100% { box-shadow: 0 0 0 3px rgba(22,119,255,.25); } 50% { box-shadow: 0 0 0 7px rgba(22,119,255,.10); } }
+  .status-text.warn { color: #b45309; }
   table { width: 100%; border-collapse: collapse; }
   th { background: #f7f8fa; font-size: 11px; font-weight: 700; letter-spacing: 0.3px; color: #65676b; padding: 12px 10px; text-align: right; white-space: nowrap; vertical-align: bottom; border-bottom: 1px solid #e4e6ea; position: sticky; top: 0; z-index: 2; cursor: pointer; user-select: none; }
   th:first-child { text-align: left; min-width: 150px; z-index: 3; }
@@ -201,7 +204,7 @@
     <button class="preset-btn active" id="cmpYoy" onclick="setCmp('yoy',this)">去年同期</button>
     <button class="preset-btn" id="cmpPrev" onclick="setCmp('prev',this)">前期</button>
   </div>
-  <button class="fetch-btn" id="fetchBtn" onclick="_invalidateTabCache();refresh(true)">
+  <button class="fetch-btn" id="fetchBtn" onclick="applyPendingRange()">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4"/></svg>
     更新資料
   </button>
@@ -741,6 +744,7 @@ function clearPresetActive() {
   document.querySelectorAll('.controls .preset-btns:first-child .preset-btn').forEach(b => b.classList.remove('active'));
 }
 function applyPreset(days, el) {
+  setPendingRange(false);
   // 近7/30/90天結算到昨天（今天資料不完整）；「今天」按鈕 days=1 仍是今天
   const e = new Date(today);
   if (days > 1) e.setDate(today.getDate() - 1);
@@ -752,6 +756,7 @@ function applyPreset(days, el) {
   _invalidateTabCache(); refresh();
 }
 function applyYesterday(el) {
+  setPendingRange(false);
   const d = new Date(today); d.setDate(today.getDate() - 1);
   curStart = curEnd = toStr(d);
   setDateInputs(curStart, curEnd);
@@ -759,16 +764,34 @@ function applyYesterday(el) {
   _invalidateTabCache(); refresh();
 }
 function applyMonth(el) {
+  setPendingRange(false);
   curStart = todayStr.slice(0,6) + '01';
   curEnd = todayStr;
   setDateInputs(curStart, curEnd);
   clearPresetActive(); if (el) el.classList.add('active');
   _invalidateTabCache(); refresh();
 }
+// 手選日期不立刻抓：等兩個都選完、按「更新資料」才送出，避免選起日就先跑一次
 function applyCustom() {
   const s = document.getElementById('dateFrom').value.replace(/-/g,'');
   const e = document.getElementById('dateTo').value.replace(/-/g,'');
-  if (s && e) { curStart = s; curEnd = e; clearPresetActive(); _invalidateTabCache(); refresh(); }
+  if (!s || !e) return;
+  if (s > e) { setStatus('起日不能晚於迄日', 'err'); return; }
+  if (s === curStart && e === curEnd) return;
+  curStart = s; curEnd = e; clearPresetActive();
+  setPendingRange(true);
+}
+function setPendingRange(on) {
+  const btn = document.getElementById('fetchBtn');
+  btn.classList.toggle('pending', on);
+  btn.title = on ? '日期已變更，點此套用' : '';
+  if (on) setStatus(`已選 ${fmtDateLabel(curStart)} ~ ${fmtDateLabel(curEnd)}，按「更新資料」套用`, 'warn');
+}
+function fmtDateLabel(d) { return `${d.slice(0,4)}/${d.slice(4,6)}/${d.slice(6)}`; }
+function applyPendingRange() {
+  setPendingRange(false);
+  _invalidateTabCache();
+  refresh(true);
 }
 function setGrp(g, el) {
   grp = g;
