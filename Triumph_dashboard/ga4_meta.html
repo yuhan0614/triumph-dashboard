@@ -242,7 +242,7 @@
     <div class="channel-kpi-block" id="metaKpiBlock" style="background:#f0f2f7">
       <div class="channel-kpi-header" style="color:#4285f4">
         <svg width="16" height="16" viewBox="0 0 24 24" style="vertical-align:middle;margin-right:6px"><defs><linearGradient id="mgA" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0081FB"/><stop offset="100%" stop-color="#0064E0"/></linearGradient></defs><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 4.5c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 11c-2.51 0-4.72-1.28-6-3.22.03-1.99 4-3.08 6-3.08s5.97 1.09 6 3.08c-1.28 1.94-3.49 3.22-6 3.22z" fill="url(#mgA)"/></svg>
-        Meta
+        Meta<span id="_metaTag1"></span>
       </div>
       <div class="channel-kpi-spend" id="metaChannelSpend"></div>
       <div class="kpi-row-label" style="margin-top:10px">📢 廣告成效</div>
@@ -831,6 +831,11 @@ function setCmp(m, el) {
   if (el) el.classList.add('active');
   _invalidateTabCache(); refresh(true);
 }
+const META_NOTE_TXT = 'Meta 數字不完整：2025/08 以前本帳戶之外還有其他帳戶的花費，此處未納入，數字會偏低';
+function metaIncompleteTag(s) {
+  if (s >= '20250801') return '';
+  return `<span title="${META_NOTE_TXT}" style="margin-left:5px;padding:1px 5px;border-radius:4px;background:#fef3c7;border:1px solid #fde68a;color:#92400e;font-size:10px;font-weight:600;cursor:help;white-space:nowrap">⚠️ 不完整</span>`;
+}
 function metaIncompleteNote(s) {
   if (s >= '20250801') return '';
   return `<div style="margin:8px 0 0;padding:8px 12px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;font-size:12px;color:#92400e">
@@ -956,6 +961,15 @@ async function renderMeta(s, e) {
   const buyRate  = totals.add_to_cart>0 ? totals.purchase/totals.add_to_cart*100 : 0;
   const pBuyRate = prevT.add_to_cart>0 ? prevT.purchase/prevT.add_to_cart*100 : 0;
 
+  {
+    const h = document.querySelector('#tab-meta .metrics-row, #metaMetrics');
+    if (h && !document.getElementById('_metaTag2')) {
+      const tag = document.createElement('span'); tag.id = '_metaTag2';
+      h.parentNode.insertBefore(tag, h);
+    }
+    const t = document.getElementById('_metaTag2');
+    if (t) t.innerHTML = metaIncompleteTag(s);
+  }
   document.getElementById('metaMetrics').innerHTML = [
     {cls:'c-blue',  lbl:'花費',   val:fmtM(totals.spend),         sub:fmtChg(totals.spend, prevT.spend)},
     {cls:'',        lbl:'CPLC',   val:fmtM(cplc),                 sub:fmtChg(cplc, pCplc)},
@@ -1550,6 +1564,7 @@ async function renderOverall(s, e) {
     ga4Meta.purchases, ga4PrevMeta.purchases, ga4Meta.revenue, ga4PrevMeta.revenue,
     metaG4RoasV, pMetaG4Roas, metaG4CpaV, pMetaG4Cpa, metaG4CvrV, pMetaG4Cvr, metaG4VptV, pMetaG4Vpt
   );
+  document.getElementById('_metaTag1').innerHTML = metaIncompleteTag(s);
   document.getElementById('metaChannelSpend').innerHTML = mCards.spend;
   document.getElementById('metaAdCards').innerHTML = mCards.ad;
   document.getElementById('metaGa4Cards').innerHTML = mCards.ga4;
@@ -1957,7 +1972,7 @@ async function renderOverallV2(s, e) {
   const rowHTML = (label, icon, c, isTot=false) => {
     const bg = isTot ? 'background:#f8fafc;font-weight:700;border-top:2px solid #e5e7eb' : '';
     return `<tr style="${bg}">
-      <td style="padding:10px 12px;white-space:nowrap;font-size:13px;font-weight:${isTot?700:500}">${icon} ${label}</td>
+      <td style="padding:10px 12px;white-space:nowrap;font-size:13px;font-weight:${isTot?700:500}">${icon} ${label}${label==='Meta'?metaIncompleteTag(curStart):''}</td>
       ${td(fm(c.spend), chg(c.spend,c.prevSpend))}
       ${sep}
       ${td(fn(c.adBuy), chg(c.adBuy,c.prevAdBuy), 'background:#f0f7ff')}

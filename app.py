@@ -59,6 +59,17 @@ def ga4_key(endpoint, since, until):
 def meta_key(account_id, since, until, level, time_increment):
     return f"meta_{account_id}_{since}_{until}_{level}_{time_increment}".replace("-", "")
 
+CLOSED_TTL = 60 * 60 * 24 * 30   # 已結束的區間數字不會再變，快取 30 天
+
+def ttl_for(until):
+    """until 比 3 天前還早就當作已結案（廣告平台通常只回溯修正 2-3 天）。"""
+    try:
+        u = datetime.strptime(until, "%Y-%m-%d").date()
+    except Exception:
+        return CACHE_TTL
+    return CLOSED_TTL if u < (datetime.now(TZ_TAIPEI).date() - timedelta(days=3)) else CACHE_TTL
+
+
 def with_cache(cache_key, fetch_fn, ttl=CACHE_TTL):
     cached = read_cache(cache_key, ttl=ttl)
     if cached:
@@ -316,7 +327,7 @@ def _ga4_dates(req):
 def api_ga4():
     since, until = _ga4_dates(request)
     try:
-        return with_cache(ga4_key("daily", since, until), lambda: _fetch_ga4_daily(since, until))
+        return with_cache(ga4_key("daily", since, until), lambda: _fetch_ga4_daily(since, until), ttl=ttl_for(until))
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
@@ -324,7 +335,7 @@ def api_ga4():
 def api_ga4_daily_channels():
     since, until = _ga4_dates(request)
     try:
-        return with_cache(ga4_key("daily_channels", since, until), lambda: _fetch_ga4_daily_channels(since, until))
+        return with_cache(ga4_key("daily_channels", since, until), lambda: _fetch_ga4_daily_channels(since, until), ttl=ttl_for(until))
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
@@ -332,7 +343,7 @@ def api_ga4_daily_channels():
 def api_ga4_daily_sources():
     since, until = _ga4_dates(request)
     try:
-        return with_cache(ga4_key("daily_sources", since, until), lambda: _fetch_ga4_daily_sources(since, until))
+        return with_cache(ga4_key("daily_sources", since, until), lambda: _fetch_ga4_daily_sources(since, until), ttl=ttl_for(until))
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
@@ -340,7 +351,7 @@ def api_ga4_daily_sources():
 def api_ga4_items():
     since, until = _ga4_dates(request)
     try:
-        return with_cache(ga4_key("items", since, until), lambda: _fetch_ga4_items(since, until))
+        return with_cache(ga4_key("items", since, until), lambda: _fetch_ga4_items(since, until), ttl=ttl_for(until))
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
@@ -348,7 +359,7 @@ def api_ga4_items():
 def api_ga4_search():
     since, until = _ga4_dates(request)
     try:
-        return with_cache(ga4_key("search", since, until), lambda: _fetch_ga4_search(since, until))
+        return with_cache(ga4_key("search", since, until), lambda: _fetch_ga4_search(since, until), ttl=ttl_for(until))
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
@@ -356,7 +367,7 @@ def api_ga4_search():
 def api_ga4_channels():
     since, until = _ga4_dates(request)
     try:
-        return with_cache(ga4_key("channels", since, until), lambda: _fetch_ga4_channels(since, until))
+        return with_cache(ga4_key("channels", since, until), lambda: _fetch_ga4_channels(since, until), ttl=ttl_for(until))
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
@@ -364,7 +375,7 @@ def api_ga4_channels():
 def api_ga4_sources():
     since, until = _ga4_dates(request)
     try:
-        return with_cache(ga4_key("sources", since, until), lambda: _fetch_ga4_sources(since, until))
+        return with_cache(ga4_key("sources", since, until), lambda: _fetch_ga4_sources(since, until), ttl=ttl_for(until))
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
@@ -381,7 +392,7 @@ def api_gads():
     if not os.environ.get("GOOGLE_ADS_REFRESH_TOKEN"):
         return jsonify({"error": "GOOGLE_ADS_REFRESH_TOKEN not set"}), 500
     try:
-        return with_cache(f"gads_{report}_{since}_{until}".replace("-", ""), fetchers[report])
+        return with_cache(f"gads_{report}_{since}_{until}".replace("-", ""), fetchers[report], ttl=ttl_for(until))
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
@@ -391,7 +402,7 @@ def api_ga4_bundle():
     """一次回傳所有 GA4 資料，讓前端只打一個請求。"""
     since, until = _ga4_dates(request)
     ck = ga4_key("bundle", since, until)
-    cached = read_cache(ck, ttl=CACHE_TTL)
+    cached = read_cache(ck, ttl=ttl_for(until))
     if cached:
         return jsonify({**cached["data"], "cached": True, "updated": cached.get("updated", "")})
     try:
@@ -440,7 +451,7 @@ def api_insights():
     # 只快取 level=account/campaign 且無 breakdowns 的結果
     if not force and not breakdowns and level in ("account", "campaign"):
         ck = meta_key(",".join(account_ids), since, until, level, time_increment)
-        cached = read_cache(ck, ttl=CACHE_TTL)
+        cached = read_cache(ck, ttl=ttl_for(until))
         if cached:
             return jsonify({"data": cached["data"], "errors": [], "cached": True, "updated": cached.get("updated","")})
 

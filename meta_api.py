@@ -102,7 +102,26 @@ def _date_chunks(since, until, days=CHUNK_DAYS):
 
 
 def get_insights(account_id, since, until, level="account", time_increment="all_days", token=None, breakdowns=None):
-    # Meta 對「逐日 × 廣告活動」的長區間會直接拒絕（Please reduce the amount of data），拆月平行抓再接起來
+    # 「廣告活動 × 逐日」：按日曆月拆，已存檔的月份直接讀快照，其餘才打 API。
+    # 這同時解掉兩件事：Meta 長區間會拒絕（Please reduce the amount of data），
+    # 以及 Meta 只保留 37 個月、舊資料會滾掉。
+    if time_increment == "1" and level == "campaign" and not breakdowns:
+        from concurrent.futures import ThreadPoolExecutor
+        from meta_snapshot import months_between, load_month
+        months = months_between(since, until)
+        if len(months) > 1 or load_month(months[0][0]) is not None:
+            def one(mb):
+                ym, first, last = mb
+                snap = load_month(ym)
+                if snap is not None:
+                    lo, hi = first.isoformat(), last.isoformat()
+                    return [r for r in snap if lo <= r.get("date_start", "") <= hi]
+                return _get_insights_one(account_id, first.isoformat(), last.isoformat(),
+                                         level, time_increment, token, breakdowns)
+            with ThreadPoolExecutor(max_workers=min(6, len(months))) as ex:
+                parts = list(ex.map(one, months))
+            return [r for part in parts for r in part]
+
     if time_increment == "1":
         from datetime import datetime
         span = (datetime.strptime(until, "%Y-%m-%d") - datetime.strptime(since, "%Y-%m-%d")).days + 1
